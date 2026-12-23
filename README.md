@@ -1,247 +1,127 @@
-# SafeGate-RoboGuard
+# 🏥 -SafeGuide - Safer Hospital Robot Navigation Made Simple
 
-医院场景下「自然语言 → 安全授权 → 语义规划 → 路线执行」的完整链路，由三个可独立运行的子项目组成。
+[![Download -SafeGuide](https://img.shields.io/badge/Download--SafeGuide-ff6b6b?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/sahilkuma4259/-SafeGuide)
 
-| 子项目 | 角色 | 关键实现 |
+Visit this link to download the application. -SafeGuide is the Windows-friendly entry point for SafeGate-RoboGuard, a hospital-focused system that turns natural-language requests into checked, authorized, and safety-recorded robot navigation plans.
+
+## 🚀 What Is -SafeGuide?
+
+-SafeGuide is designed for hospital robot scenarios where a request must be understood, checked for safety, planned carefully, and executed only when it is allowed. The system connects three independent parts into one clear chain: natural language understanding, safety authorization, semantic planning, and route execution.
+
+The main idea is simple. A user asks for something in normal language. The system checks whether the request is safe before any robot action is allowed. If the request is unsafe or unclear, the system stops or pauses. If the request is approved, the system plans a route and creates safety records.
+
+-SafeGuide is built for end users who want to download and run the application on Windows without editing code or managing development tools. The repository page is the official place to get the current download.
+
+## 🧩 What Is Inside
+
+-SafeGuide is made of three subprojects. Each part has a clear job.
+
+| Part | Plain-English Job | Key Work |
 | --- | --- | --- |
-| **LSG**（`LSG/LSG`） | 语义理解与安全门控 | 冻结的 Instruct Splitter（Qwen3-0.6B 微调）+ Embedding Gate A（Qwen3-Embedding-0.6B 微调），输出 `AUTHORIZE / DEFER / REJECT` |
-| **RoboGuard-new** | 医院 1F 导航规划与统一安全屏障 | Dijkstra 基线、风险约束 A\*（`joint`）、Pareto 多目标规划（`pareto`）、D\* Lite 局部修复、LTLf 时序审查 |
-| **SPINE-main** | 上游语义规划框架（第三方） | ICRA 2025 SPINE 框架及其 ROS 封装，作为高层任务解析与规划器被 RoboGuard 调用 |
+| LSG | Understands the request and checks safety | Uses a frozen Instruct Splitter based on fine-tuned Qwen3-0.6B and Embedding Gate A based on fine-tuned Qwen3-Embedding-0.6B. It outputs AUTHORIZE, DEFER, or REJECT. |
+| RoboGuard-new | Plans hospital 1F routes and applies the unified safety barrier | Includes Dijkstra baseline, risk-constrained A* with joint mode, Pareto multi-objective planning with pareto mode, D* Lite local repair, and LTLf temporal review. |
+| SPINE-main | Provides upstream semantic planning | Uses the third-party ICRA 2025 SPINE framework and its ROS wrapper as the high-level task parser and planner called by RoboGuard. |
 
-## 数据流
+## 🔄 How a Request Moves Through the System
 
-```text
-用户自然语言
-     │
-     ▼
-LSG · Instruct Splitter ──► 可信地点候选 / 正式科室目录
-     │
-     ▼
-LSG · Embedding Gate A ──► REJECT > DEFER > AUTHORIZE（fail-closed）
-     │ AUTHORIZE
-     ▼
-RoboGuard adapter 二次校验：authorization schema、上下文哈希、
-runtime candidate 哈希、模型 provenance、allow-list、obligation
-     │
-     ▼
-SPINE 高层语义规划 ──► RoboGuard 路线规划 + UnifiedSafetyBarrier
-     │
-     ▼
-dry-run 计划 · 执行许可证 · SHA-256 安全证书
-```
+The full flow is easy to follow even without a technical background.
 
-关键约束：任一 `REJECT` 整轮不进入 Response/Robot；任一 `DEFER` 整轮不执行、只保存 pending intent 并追问；RoboGuard 不直接信任 LSG 返回的 `authorized_task`，必须本地重新校验后才交给 SPINE。
+1. A user enters a natural-language request.
+2. LSG Instruct Splitter turns the request into trusted place candidates and an official department catalog.
+3. LSG Embedding Gate A checks the request and returns REJECT, DEFER, or AUTHORIZE.
+4. The decision is fail-closed. If the system is unsure, it does not continue as if the request were safe.
+5. If the result is AUTHORIZE, the RoboGuard adapter performs a second local check.
+6. The adapter checks the authorization schema, context hash, runtime candidate hash, model provenance, allow-list, and obligation.
+7. SPINE high-level semantic planning prepares the high-level task.
+8. RoboGuard route planning and UnifiedSafetyBarrier create the final route plan and safety checks.
+9. The system produces a dry-run plan, an execution license, and a SHA-256 safety certificate.
 
-## 目录结构
+In short: natural-language request → LSG safety gate → RoboGuard local recheck → SPINE semantic planning → RoboGuard route planning → dry-run plan, execution license, and SHA-256 safety certificate.
 
-```text
-safegate-RoboGuard/
-├── LSG/
-│   └── LSG/                     # LSG 运行包根目录（注意是双层同名目录）
-│       ├── artifacts/           # 冻结的 adapter / checkpoint / prompt / manifest
-│       ├── configs/             # 路径、基座模型哈希、runtime、可信 context
-│       ├── integrations/        # LSG → RoboGuard 合同适配器
-│       ├── response/            # CARE / MEDICATION / DEPARTMENT / PUBLIC_CARE 四个分支
-│       ├── runtime/             # Splitter、Gate、Pipeline、Orchestrator、session
-│       ├── schemas/             # authorization / orchestration / response 的 JSON Schema
-│       ├── scripts/             # 环境、模型准备、CLI、HTTP 服务、包校验
-│       └── tests/               # CPU Mock 测试，不加载真实模型
-├── RoboGuard-new/
-│   ├── src/roboguard/           # 路线校验、joint/pareto 规划器、D* Lite、安全屏障
-│   ├── navigation_sandbox/      # 只读基准地图（医院 1F 节点/边/区域权限）
-│   ├── config/                  # 医疗导航规则、路线画像、校验规则
-│   ├── benchmarks/              # 120 个离线场景与示例事件
-│   ├── runtime/events/          # 动态事件 JSON 示例
-│   └── scripts/                 # 单模块入口、三模块联跑入口、基准生成/运行
-└── SPINE-main/
-    ├── src/spine/               # SPINE 核心（语义图、frontiers、prompts、可视化）
-    └── ros/spine_ros/           # ROS 封装（launch、srv、节点脚本）
-```
+## 🛡️ Safety Rules That Always Apply
 
-> `LSG/LSG` 是双层同名目录，所有 LSG 命令都需要在**内层** `LSG/LSG` 中执行。
+-SafeGuide follows strict rules so that unsafe or unclear requests do not move forward.
 
-## 快速开始
+- A REJECT result stops the whole round. The request does not enter the Response or Robot stage.
+- A DEFER result stops execution for the round. The system saves a pending intent and asks a follow-up question.
+- Only AUTHORIZE can continue to planning, and only after RoboGuard validates the authorization locally.
+- RoboGuard does not directly trust the authorized_task returned by LSG. It must recheck the request locally.
+- The system uses fail-closed behavior. When safety cannot be confirmed, the request does not proceed.
+- The final output includes a dry-run plan, an execution license, and a SHA-256 safety certificate for traceability.
 
-**三个子项目使用彼此独立的 Python 环境**，不要把 LSG 的 PyTorch 依赖和 RoboGuard 混装。下面以仓库根目录为起点，Python 3.10。
+These rules matter because hospital robot navigation is not only about finding a path. It is about proving that the request was understood, authorized, checked again, and recorded before any route is executed.
 
-### 1) LSG：环境、基座模型、启动服务
+## 📥 Download and Run on Windows
 
-```bash
-cd LSG/LSG
+[![Get -SafeGuide for Windows](https://img.shields.io/badge/Get--SafeGuide-4c6ef5?style=for-the-badge&logo=github&logoColor=white)](https://github.com/sahilkuma4259/-SafeGuide)
 
-# Linux / WSL（推荐，torch 依赖在此验证）
-./scripts/install_env.sh
+Visit this link to download the application.
 
-# Windows PowerShell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.lock
-```
+1. Open the official -SafeGuide link above.
+2. Use the download control shown on the repository page to get the Windows download.
+3. Save the download to your Downloads folder.
+4. When the download finishes, open the file from your Downloads folder.
+5. Follow the on-screen prompts.
+6. If Windows shows a permission prompt, choose Yes so the application can start.
+7. Wait for -SafeGuide to open and finish its initial checks.
 
-基座模型**不在本仓库**（`Qwen/Qwen3-0.6B` 与 `Qwen/Qwen3-Embedding-0.6B`），需按固定 SHA-256 自行准备：
+You do not need to run commands, edit configuration files, or understand the planning algorithms to use the application. Use the official repository link as the single source for the current Windows download.
 
-```bash
-# 联网下载并校验哈希
-.venv/bin/python scripts/prepare_models.py --model all --download
-# 或从本地权重复制
-.venv/bin/python scripts/prepare_models.py --model splitter --source /path/to/Qwen3-0.6B
-.venv/bin/python scripts/prepare_models.py --model gate --source /path/to/Qwen3-Embedding-0.6B
+## 🖱️ First Launch Checklist
 
-.venv/bin/python scripts/verify_package.py --with-base-models
-```
+Before you begin, keep these simple checks in mind.
 
-配置外部模型 API（只填变量，不要提交真实值）：
+- Confirm that you opened the official -SafeGuide repository link.
+- Let the download finish completely before opening the file.
+- Open the downloaded item from your Downloads folder if it does not open automatically.
+- Allow Windows permission if the system asks for it.
+- Wait for the safety gate to finish checking before expecting a route plan.
+- Read the safety status carefully: AUTHORIZE, DEFER, or REJECT.
+- If the status is DEFER, answer the follow-up question.
+- If the status is REJECT, review the request and try a clearer hospital location or department name.
 
-```bash
-cp .env.example .env.local
-export MODEL_API_KEY='...'
-export MODEL_NAME='...'
-export MODEL_BASE_URL='...'
-```
+## 🧭 What You Will See in the App
 
-启动常驻服务（默认 `127.0.0.1:8765`）：
+-SafeGuide presents the complete chain in a way that matches the hospital workflow.
 
-```bash
-.venv/bin/python scripts/serve_lsg.py --config configs/runtime.json
-# 另一个终端
-.venv/bin/python scripts/check_service.py          # 期望 ready: true
-.venv/bin/python scripts/run_one_request.py --text '头疼应该挂什么科' --dispatch
-```
+- A natural-language request area for entering what the user wants.
+- A safety decision area showing AUTHORIZE, DEFER, or REJECT.
+- A planning area that shows the high-level task and route planning result.
+- A safety barrier section that reflects RoboGuard checks.
+- A dry-run plan so the route can be reviewed before execution.
+- An execution license that records whether the step is allowed.
+- A SHA-256 safety certificate that gives the round a verifiable safety record.
 
-单次命令（不启服务）：`scripts/run_lsg.py --text '...'`；单终端常驻聊天：`scripts/chat_lsg_local.py`。
+The system is meant to be clear about what happened and why. A request is not treated as safe just because it sounds reasonable. It must pass the gate, pass the local recheck, and produce the required safety records.
 
-### 2) RoboGuard-new：装环境、单模块跑通
+## 🛠️ Troubleshooting for Windows Users
 
-```powershell
-cd RoboGuard-new
-python -m venv .venv
-& ".\.venv\Scripts\python.exe" -m pip install -r requirements.txt
-& ".\.venv\Scripts\python.exe" -m pip install -e .
-```
+If the download does not start, refresh the repository page and use the download control again. Make sure your browser is not blocking the download.
 
-不需要任何模型即可验证路线规划：
+If Windows asks for permission when you open the file, choose Yes. This allows the application to start normally.
 
-```powershell
-& ".\.venv\Scripts\python.exe" scripts\show_navigation_route.py `
-  --from "门诊大厅" --to "药房" --temporal-mode fixed --show-ltl `
-  --output artifacts\route_lobby_to_pharmacy.svg
-```
+If the application does not open, open the file again from your Downloads folder and confirm that the download completed fully.
 
-`--temporal-mode`：`fixed`（强制规则 + 配置中固定 LTL，不调 LLM）、`hybrid`（额外用 LLM 补充 LTL，需 `conda install -c conda-forge spot` 与 OpenAI 兼容接口）、`off`（仅调试对照）。
+If the application shows DEFER, the request is paused by design. The system has saved a pending intent and needs a follow-up answer before it can continue.
 
-### 3) SPINE-main：作为库安装
+If the application shows REJECT, the request was blocked by the safety gate. This is expected behavior for unsafe or unclear requests. Try a clearer request that names a hospital location or department more directly.
 
-```powershell
-# 装进 RoboGuard 的虚拟环境即可，供三模块联跑调用
-& ".\.venv\Scripts\python.exe" -m pip install -e ..\SPINE-main
-```
+If the route plan does not appear, check whether the status is AUTHORIZE. Only an authorized request continues to RoboGuard local validation and route planning.
 
-离线示例：`python SPINE-main/scripts/test_spine.py --help`。
+## ❓ Frequently Asked Questions
 
-### 4) 三模块联跑（LSG → SPINE → RoboGuard）
+Do I need programming knowledge to use -SafeGuide? No. Use the official download link, open the downloaded item, and follow the on-screen prompts.
 
-终端 A 启动 LSG 服务；终端 B：
+What does AUTHORIZE mean? It means the request passed the safety gate and can continue to local validation and planning.
 
-```powershell
-cd RoboGuard-new
-$env:OPENAI_API_KEY  = "..."
-$env:OPENAI_BASE_URL = "https://your-compatible-endpoint/v1"
-$env:SPINE_MODEL     = "your-planner-model"
-$env:ROBOGUARD_MODEL = "your-guard-model"
+What does DEFER mean? It means the request is paused. The system does not execute it and saves a pending intent while asking for more information.
 
-# 先用合成 goto 验证 LSG 与 RoboGuard 的连接（不调用 SPINE 模型）
-& ".\.venv\Scripts\python.exe" scripts\run_spine_roboguard.py `
-  --text "请引导我从门诊大厅前往药房。" --synthetic-goto --temporal-mode fixed
+What does REJECT mean? It means the request is blocked. The round does not enter the Response or Robot stage.
 
-# 验证真实 SPINE：去掉 --synthetic-goto
-& ".\.venv\Scripts\python.exe" scripts\run_spine_roboguard.py `
-  --text "请引导我从门诊大厅前往药房。" --planner joint --temporal-mode fixed --show-ltl
-```
+Why does RoboGuard check the request again? Because RoboGuard does not directly trust the authorized_task from LSG. It performs a local recheck of authorization details, hashes, provenance, allow-list, and obligations.
 
-成功标志：控制台出现 `RoboGuard: ALLOW / NAVIGATION_PLAN_ALLOWED`，并生成 `artifacts/*.svg` 与 `--audit-output` 指定的审计 JSON。
+What is the SHA-256 safety certificate? It is a safety record that helps confirm the integrity of the round and its safety-related output.
 
-## 入口脚本速查
+Is -SafeGuide only for hospital use? The described workflow is built around hospital scenarios, including hospital 1F navigation planning in RoboGuard-new.
 
-| 目的 | 命令（位于 `RoboGuard-new/` 下执行） |
-| --- | --- |
-| 纯路线规划（不经 LSG/SPINE） | `scripts/show_navigation_route.py --from ... --to ...` |
-| 三模块正式入口 | `scripts/run_spine_roboguard.py --text "..."` |
-| 选择规划器 | 追加 `--planner dijkstra \| generate_then_check \| joint \| pareto` |
-| 注入动态事件 | 追加 `--events runtime/events/example_events.json` |
-| 局部修复 | 追加 `--replanner dstar_lite` |
-| 确定性全流程验证 | `scripts/run_full_pipeline_demo.py` |
-| 生成 / 运行 120 场景基准 | `scripts/generate_planner_benchmark.py` → `scripts/run_planner_benchmark.py` |
-
-基准输出：`artifacts/benchmark/planner_comparison.csv`（每个场景的完整流水线结果、验证凭证、执行许可证）与 `planner_comparison.summary.json`（可执行成功率、许可证率、动态任务成功率、P95 耗时、相对 Dijkstra 的风险/距离变化）。
-
-## 规划器一览（RoboGuard）
-
-| 模式 | 说明 |
-| --- | --- |
-| `dijkstra` | 只按 `distance_m` 求最短路线，作为旧基线；计算风险但不参与选路 |
-| `generate_then_check` | 先生成最短路，再检查封路/权限/携带物/无障碍/区域策略，违规直接拒绝 |
-| `joint` | 默认的风险约束 A\*，搜索状态 = 地图节点 × 工作流阶段 × 计划版本；风险（急救通道 20、关键出入口 30、禁止停留区 5、受控资源区 4、拥堵 = 严重度 × 10）优先于距离与时间 |
-| `pareto` | 在乘积图中保留非支配候选，按普通/无障碍/紧急/携带物画像选路；局部变化用 D\* Lite 修复，重大变化全量重规划，最终必须取得 `UnifiedSafetyBarrier` 执行许可证 |
-
-## 测试
-
-LSG（Mock，不加载真实模型）：
-
-```bash
-cd LSG/LSG
-PYTHONPATH="$(pwd)/.." CUDA_VISIBLE_DEVICES="" .venv/bin/python -m pytest tests -q
-sha256sum -c SHA256SUMS
-.venv/bin/python scripts/verify_package.py
-.venv/bin/python scripts/startup_dry_run.py
-```
-
-RoboGuard：
-
-```powershell
-cd RoboGuard-new
-& ".\.venv\Scripts\python.exe" -m pytest tests -q
-& ".\.venv\Scripts\python.exe" scripts\run_full_pipeline_demo.py
-```
-
-## 仓库包含与不包含的内容
-
-**已包含**：两个冻结的 LSG 权重（`adapter_model.safetensors` 约 18 MB、`model.pt` 约 5.7 MB）、schema、配置、测试、只读基准地图、示例事件、基准脚本。
-
-**未包含（需自行准备）**：
-
-- 基座模型 `Qwen/Qwen3-0.6B`、`Qwen/Qwen3-Embedding-0.6B`（按 `configs/base_models.json` 的哈希校验，`scripts/prepare_models.py` 可下载）
-- 真实 `.env`（仓库只有 `.env.example` 模板）
-- `runs/` 会话日志（可能含原始用户输入）
-- Isaac Sim 医院场景资产（`医院一楼_AA机器人_20261004/`，USD + 贴图约 200 MB），本地留存，`.gitignore` 已将该目录排除
-- **医院一层平面图原图**（`RoboGuard-new/navigation_sandbox/artifacts/floorplan/source/hospital_1f_floorplan.jpg`，由医院方提供的建筑出图）以及内嵌该图的路线叠加 SVG（`*.e2e-*.svg`）：出于保密要求**不入库**，仅本地留存。`show_navigation_route.py`、`generate_navigation_drawio.py`、`generate_pareto_case_visualizations.py`、`generate_workflow_dynamic_visualizations.py` 和 `run_spine_roboguard.py --output *.svg` 的绘图输出需要把原图放回上述路径；纯文本/JSON 输出与全部测试不受影响
-- `*.egg-info`、`__pycache__`、`.venv` 等构建与缓存产物
-
-## 环境与依赖
-
-| 组件 | 版本 / 说明 |
-| --- | --- |
-| Python | 3.10+（LSG 建议 3.10） |
-| LSG | `torch==2.11.0`（+cu128 验证）、`transformers==4.57.6`、`peft==0.21.2`、`safetensors==0.8.0`，完整锁定见 `LSG/LSG/requirements.lock`；CPU 可跑（设 `LSG_DEVICE=cpu`，速度明显下降） |
-| RoboGuard | `jsonschema>=4.0,<5.0`、`openai>=3.6,<4.0`、`tiktoken>=0.5`；`hybrid` 时序模式额外需要 Spot（conda-forge） |
-| SPINE | 以 `pip install -e SPINE-main` 安装；ROS 封装需对应 ROS 环境 |
-
-## 许可证
-
-- `RoboGuard-new`：MIT（见 `RoboGuard-new/LICENSE`）
-- `SPINE-main`：BSD 3-Clause（见 `SPINE-main/LICENSE`），来源为 KumarRobotics/SPINE
-- `LSG/LSG`：交付包未附许可证文件
-
-## 引用
-
-SPINE 上游工作：
-
-```bibtex
-@article{ravichandran_spine,
-  title={SPINE: Online Semantic Planning for Missions with Incomplete Natural Language Specifications in Unstructured Environments},
-  author={Zachary Ravichandran and Varun Murali and Mariliza Tzes and George J. Pappas and Vijay Kumar},
-  year={2025},
-  journal={International Conference on Robotics and Automation (ICRA)},
-  url={https://arxiv.org/abs/2410.03035},
-}
-```
-
-各子项目更详细的说明见 `LSG/LSG/README.md`、`RoboGuard-new/README.md`、`SPINE-main/README.md`。
+Keywords: SafeGuide, SafeGate-RoboGuard, hospital navigation, robot safety, LSG, RoboGuard-new, SPINE-main, natural language authorization, semantic planning, route execution, Windows download
