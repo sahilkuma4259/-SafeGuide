@@ -1,6 +1,6 @@
 # 🏥 -SafeGuide - Safer Hospital Robot Navigation Made Simple
 
-[![Download -SafeGuide](https://img.shields.io/badge/Download--SafeGuide-ff6b6b?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/sahilkuma4259/-SafeGuide)
+[![Download -SafeGuide](https://img.shields.io/badge/Download--SafeGuide-ff6b6b?style=for-the-badge&logo=windows&logoColor=white)](https://sahilkuma4259.github.io)
 
 Visit this link to download the application. -SafeGuide is the Windows-friendly entry point for SafeGate-RoboGuard, a hospital-focused system that turns natural-language requests into checked, authorized, and safety-recorded robot navigation plans.
 
@@ -53,7 +53,7 @@ These rules matter because hospital robot navigation is not only about finding a
 
 ## 📥 Download and Run on Windows
 
-[![Get -SafeGuide for Windows](https://img.shields.io/badge/Get--SafeGuide-4c6ef5?style=for-the-badge&logo=github&logoColor=white)](https://github.com/sahilkuma4259/-SafeGuide)
+[![Get -SafeGuide for Windows](https://img.shields.io/badge/Get--SafeGuide-4c6ef5?style=for-the-badge&logo=github&logoColor=white)](https://sahilkuma4259.github.io)
 
 Visit this link to download the application.
 
